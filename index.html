@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Casebook Logic Mysteries</title>
+<meta name="theme-color" content="#2a1b2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Casebook">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;800&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion: a game, atmospheric but tidy, one world per case
+   IDEA   a detective's case file: a printed floor plan pinned on a desk, with witness notes beside it
+   PICTURE the floor plan itself, rooms as coloured paper, furniture and suspect tokens on it
+   COLOUR each case world sets a deep desk ground + one sharp accent; the plan is always warm paper
+   TYPE   Rubik for play, Special Elite for stamps and case codes
+   LAYOUT laptop: plan left, suspects + clues right. phone: title, plan, tools, suspects, clues */
+:root{color-scheme:dark;--ground:#2a1b2d;--panel:#3a2742;--accent:#ff7b6b;--ink:#f6f0ea;--soft:color-mix(in srgb,var(--ink) 70%,var(--ground));--line:color-mix(in srgb,var(--ink) 16%,transparent);--wall:#2d211c;--paper:#fbf5ea}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--ground);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;transition:background .4s}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.app{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw) 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.01em}
+.brand svg{width:30px;height:30px}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.btn.pri{background:var(--accent);color:#1a1216;border-color:transparent;font-weight:600}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:default}
+.game{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;padding-top:8px}
+.head h1{font-size:clamp(28px,3.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:4px 0 8px;text-wrap:balance;font-weight:800}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--soft);font-size:14px;align-items:center}
+.meta .code{font-family:'Special Elite',monospace;color:var(--ink);background:var(--panel);padding:2px 8px;border-radius:6px}
+.meta .clock{font-variant-numeric:tabular-nums;white-space:nowrap}
+.intro{color:var(--soft);max-width:62ch;margin:10px 0 16px}
+.goal{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:15px}
+.goal b{color:var(--accent)}
+.desk{position:relative}
+.map{display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:22px auto;width:min(100%,640px);gap:4px}
+.cmp{font-size:12px;font-weight:600;color:var(--soft);display:grid;place-items:center}
+.cx,.cy{display:grid;font-size:13px;color:var(--soft);font-weight:500;text-align:center}
+.cx{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.cy{grid-template-rows:repeat(var(--n),minmax(0,1fr));align-items:center}
+.paper{background:var(--wall);padding:4px;border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,.35);container-type:inline-size}
+.board{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--paper)}
+.cell{position:relative;display:grid;place-items:center;font-size:calc(100cqi / var(--n) * .4);border:0 solid var(--wall);user-select:none;-webkit-user-select:none;touch-action:manipulation;cursor:pointer;background:var(--t)}
+.cell.blk{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--t) 78%,#5a4033) 0 6px,color-mix(in srgb,var(--t) 88%,#5a4033) 6px 12px);cursor:not-allowed}
+.cell.hl::before{content:'';position:absolute;inset:0;background:rgba(255,255,255,.32);pointer-events:none}
+.cell.mk::after{content:'✕';position:absolute;font-size:1.3em;font-weight:600;color:rgba(80,40,30,.5);font-family:Rubik,sans-serif}
+.ob{line-height:1;pointer-events:none}
+.ob.b{font-size:1.35em;filter:drop-shadow(0 2px 0 rgba(0,0,0,.18))}
+.ob.w{position:absolute;right:5%;bottom:4%;font-size:.78em;z-index:3}
+.cell:not(.has) .ob.w{position:static;font-size:1.15em;opacity:.95}
+.pen{position:absolute;inset:19% 4% 4% 4%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));place-items:center;pointer-events:none;z-index:3}
+.pd{width:calc(100cqi / var(--n) * .28);aspect-ratio:1;border-radius:50%;background:var(--c);border:1.5px solid #fff;display:grid;place-items:center;font-size:calc(100cqi / var(--n) * .17);line-height:1;box-shadow:0 1px 0 rgba(0,0,0,.3);transition:opacity .15s}
+.pd.tg{border-color:var(--accent)}
+.board.focus .pd:not(.on){opacity:.28}
+.board.focus .pd.on{box-shadow:0 0 0 2px var(--accent)}
+.cell.hasp .ob.w{position:absolute;right:4%;bottom:3%;font-size:.55em;opacity:.5}
+.who .at.one{color:var(--accent);font-weight:600}
+.penbar{display:none;gap:8px;flex-wrap:wrap}
+.penbar.on{display:flex}
+.rl{position:absolute;left:5px;top:3px;font-size:11px;font-weight:600;color:rgba(45,28,22,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(200% - 10px);z-index:4;pointer-events:none;line-height:1.2}
+.tok{position:absolute;inset:12%;border-radius:50%;background:var(--c);border:2px solid #fff;display:grid;place-items:center;font-size:1em;box-shadow:0 3px 0 rgba(0,0,0,.28),inset 0 -4px 0 rgba(0,0,0,.16);z-index:2;transition:transform .15s}
+.tok.tg{border-color:var(--accent);border-width:3px}
+.tok.sel{transform:translateY(-3px) scale(1.06);box-shadow:0 0 0 3px var(--accent),0 8px 12px rgba(0,0,0,.35)}
+.tok.bad{box-shadow:0 0 0 3px #ff2b2b,0 3px 0 rgba(0,0,0,.28)}
+.tok.new{animation:pop .3s ease-out}
+@keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
+.stamp{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-12deg);font-family:'Special Elite',monospace;font-size:clamp(28px,7cqi,54px);color:#c8202b;border:5px solid #c8202b;padding:4px 18px;border-radius:10px;background:rgba(251,245,234,.82);pointer-events:none;z-index:6;white-space:nowrap;animation:stamp .35s cubic-bezier(.2,1.6,.4,1)}
+.stamp.lost{color:#333;border-color:#333}
+@keyframes stamp{from{transform:translate(-50%,-50%) rotate(-12deg) scale(2.2);opacity:0}to{transform:translate(-50%,-50%) rotate(-12deg) scale(1);opacity:1}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0 26px;font-size:14px;color:var(--soft)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;background:var(--t);vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.25)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0 26px;align-items:center}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:transparent;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--ground)}
+.status{margin:12px 0 0 26px;min-height:24px;color:var(--soft);font-size:15px}
+.status.warn{color:var(--accent)}
+.side{display:grid;gap:18px}
+.card{background:var(--panel);border-radius:16px;padding:16px 18px;border:1px solid var(--line)}
+.card h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-weight:400;color:var(--soft);font-size:14px}
+.tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:8px}
+.who{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--ground) 40%,transparent);min-height:52px}
+.who:hover{border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.who[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.disc{flex:none;width:36px;height:36px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-size:19px;border:2px solid #fff}
+.disc.tg{border-color:var(--accent)}
+.who .nm2{font-weight:600;font-size:15px;line-height:1.2;display:block}
+.who .rl2{font-size:13px;color:var(--soft);display:block}
+.who .at{margin-left:auto;font-size:13px;font-family:'Special Elite',monospace;color:var(--soft);white-space:nowrap}
+.clues{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:c}
+.clues li button{width:100%;text-align:left;display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:10px;border:0;background:transparent;font-size:16px;line-height:1.45}
+.clues li button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.clues li button::before{counter-increment:c;content:counter(c);flex:none;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--ink) 12%,transparent);font-size:13px;display:grid;place-items:center;font-weight:600}
+.clues li.done button{opacity:.42;text-decoration:line-through}
+.nm{font-weight:600}
+.nm i{font-style:normal;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:0;border:1px solid rgba(255,255,255,.7)}
+.rm{font-weight:600;white-space:nowrap;border-bottom:3px solid var(--t)}
+.rules{font-size:15px;color:var(--soft);margin:0;padding-left:20px}
+.rules li{margin:4px 0}
+.giveup{background:none;border:0;color:var(--soft);text-decoration:underline;font-size:14px;padding:8px 0;min-height:44px}
+.veil{position:fixed;inset:0;background:rgba(10,6,12,.62);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.veil.on{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(560px,100%);max-height:calc(100% - 20px);overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.4)}
+.modal h2{margin:0 0 8px;font-size:clamp(24px,4vw,32px);line-height:1.1;letter-spacing:-.02em}
+.modal p{color:var(--soft);margin:6px 0 14px}
+.mrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.stars{font-size:34px;letter-spacing:4px;color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{background:color-mix(in srgb,var(--ground) 50%,transparent);border-radius:12px;padding:10px;text-align:center}
+.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--soft)}
+.lib{position:fixed;inset:0;background:var(--ground);z-index:40;overflow:auto;display:none}
+.lib.on{display:block}
+.lib h2{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:10px 0 6px}
+.lib .sub{color:var(--soft);margin:0 0 18px}
+.libbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.daily{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between;background:var(--accent);color:#1a1216;border-radius:16px;padding:16px 18px;margin-bottom:18px}
+.daily b{font-size:20px;display:block}
+.daily .btn{background:#1a1216;color:#fff;border:0}
+.worlds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.world{display:grid;gap:8px;align-content:start;background:var(--g);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px;color:#f6f0ea}
+.wh{display:flex;gap:14px;align-items:center;padding:2px 2px 4px}
+.wh>span:last-child{display:grid}
+.world .ic{flex:none;font-size:36px;width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.wh b{font-size:19px;line-height:1.15}
+.world .gn{font-size:13px;color:var(--a);font-weight:600}
+.world .sv{font-size:13px;opacity:.75}
+.story{display:flex;gap:12px;align-items:center;text-align:left;min-height:56px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.18);color:#f6f0ea}
+.story:hover{background:rgba(255,255,255,.1);border-color:var(--a)}
+.story>span:nth-child(2){display:grid;flex:1}
+.story b{font-size:15px;line-height:1.25}
+.story .te{flex:none;font-size:22px;width:34px;text-align:center}
+.story .kind{font-size:13px;opacity:.75}
+.story .ok{flex:none;font-size:13px;color:var(--a);font-weight:600;white-space:nowrap}
+.cats{flex-wrap:wrap;margin-bottom:16px}
+.codein{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;align-items:center}
+.codein input{font:16px 'Special Elite',monospace;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:min(220px,100%);text-transform:uppercase}
+.loading{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,6,12,.5);z-index:60;font-family:'Special Elite',monospace;font-size:22px}
+.loading.on{display:grid}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}.map{margin:0 auto}}
+@media(max-width:600px){.legend,.tools,.status{margin-left:0}.tools .btn{padding:0 12px}.map{grid-template-columns:18px minmax(0,1fr);grid-template-rows:18px auto}.rl{font-size:10px}}
+html{-webkit-text-size-adjust:100%}
+body,button,.cell{touch-action:manipulation}
+.cell{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.dock{display:none}
+@media(max-width:700px){
+.app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+.top{padding-top:max(10px,env(safe-area-inset-top))}
+.deskonly{display:none!important}
+.game{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.game>section{display:contents}
+.head h1{font-size:26px;margin:2px 0 0}
+.meta{font-size:13px;gap:4px 10px}
+.goal{margin:0;font-size:14px;padding:8px 12px}
+.desk{position:sticky;top:0;z-index:10;background:var(--ground);padding:6px 0 4px;margin:0 -12px;padding-left:12px;padding-right:12px}
+.map{width:min(100%,calc(100svh - 330px),560px);min-width:min(100%,290px)}
+.tools{margin:0}
+.legend{margin:0;font-size:13px}
+.status{display:none}
+.side{gap:12px}
+.card{padding:14px}
+.clues li button{font-size:15px;padding:7px 6px}
+.dock{display:grid;gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));box-shadow:0 -8px 24px rgba(0,0,0,.25)}
+.dstat{margin:0;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px}
+.dstat.warn{color:var(--accent)}
+.dwho{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.dk{flex:1 0 50px;display:grid;justify-items:center;gap:1px;padding:5px 2px 4px;border-radius:12px;border:1px solid transparent;background:transparent;min-height:64px}
+.dk[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.dk .disc{width:34px;height:34px;font-size:18px}
+.dk .dn{font-size:11px;line-height:1.2;max-width:60px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.dk .db{font-size:11px;line-height:1.1;color:var(--soft);font-family:'Special Elite',monospace;min-height:12px}
+.dk .db.one{color:var(--accent)}
+.dk .db.bad{color:#ff6b6b}
+.dk.placed .disc{opacity:.55}
+.drow{display:flex;gap:8px;align-items:center}
+.drow .seg{flex:1;display:flex}
+.drow .seg button{flex:1;padding:0 6px;min-height:40px;font-size:15px}
+.drow .btn{min-height:46px;padding:0 12px;flex:none}
+.modal{padding:18px}
+.veil{align-items:flex-end;padding:0}
+.veil .modal{width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom));max-height:88svh}
+}
+@media(max-width:700px) and (max-height:620px){.desk{position:static}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 8h10l3 3h13v16H3z" fill="var(--accent)"/><path d="M3 12h26v15H3z" fill="color-mix(in srgb,var(--accent) 70%,#fff)"/><circle cx="17" cy="19" r="4.5" fill="none" stroke="#1a1216" stroke-width="2.2"/><path d="M20.3 22.3l4 4" stroke="#1a1216" stroke-width="2.6" stroke-linecap="round"/></svg>Casebook</div>
+    <nav class="nav">
+      <button class="btn pri" id="bLib">All cases</button>
+      <button class="btn" id="bHelp">How to play</button>
+    </nav>
+  </header>
+
+  <main class="game" id="game">
+    <section>
+      <div class="head">
+        <div class="meta" id="meta"></div>
+        <h1 id="title">Opening case file</h1>
+      </div>
+      <div class="goal" id="goal"></div>
+      <div class="desk">
+        <div class="map" id="map"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="tools">
+        <div class="seg deskonly" role="group" aria-label="Tool">
+          <button id="mPlace" aria-pressed="true">Place</button>
+          <button id="mPen" aria-pressed="false">Pencil ✎</button>
+          <button id="mMark" aria-pressed="false">Mark ✕</button>
+        </div>
+        <button class="btn deskonly" id="bUndo">Undo</button>
+        <button class="btn" id="bHint">Hint</button>
+        <button class="btn" id="bCheck">Check</button>
+        <button class="btn pri" id="bAccuse">Accuse</button>
+        <div class="penbar" id="penbar"><button class="btn" id="bFill">Pencil in everywhere</button><button class="btn" id="bClr">Erase their pencil</button></div>
+      </div>
+      <p class="status" id="status" aria-live="polite"></p>
+    </section>
+    <aside class="side">
+      <div class="card deskonly">
+        <h2>On the map <small id="placed"></small></h2>
+        <div class="tray" id="tray"></div>
+      </div>
+      <div class="card">
+        <h2>Clues <small>tap to cross off</small></h2>
+        <ol class="clues" id="clues"></ol>
+      </div>
+      <div class="card">
+        <h2>The case</h2>
+        <p class="intro" id="intro" style="margin:0 0 10px"></p>
+        <button class="btn" id="bRestart">Start over</button>
+        <button class="giveup" id="bGive">Give up and reveal</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="lib" id="lib">
+  <div class="app">
+    <header class="top">
+      <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 8h10l3 3h13v16H3z" fill="var(--accent)"/><path d="M3 12h26v15H3z" fill="color-mix(in srgb,var(--accent) 70%,#fff)"/><circle cx="17" cy="19" r="4.5" fill="none" stroke="#1a1216" stroke-width="2.2"/><path d="M20.3 22.3l4 4" stroke="#1a1216" stroke-width="2.6" stroke-linecap="round"/></svg>Casebook</div>
+      <nav class="nav"><button class="btn" id="bBack">Back to my case</button></nav>
+    </header>
+    <h2>Choose your next case</h2>
+    <p class="sub">Eighteen worlds, two storylines in each, and endless cases. Every case is built fresh and checked by a solver, so there is always exactly one answer.</p>
+    <div class="libbar">
+      <div class="seg" role="group" aria-label="Difficulty" id="diffSeg"></div>
+      <button class="btn" id="bRandom">Surprise me</button>
+    </div>
+    <div class="daily" id="daily"></div>
+    <div class="seg cats" role="group" aria-label="Category" id="cats"></div>
+    <div class="worlds" id="worlds"></div>
+    <div class="codein">
+      <label for="codeIn">Have a case code?</label>
+      <input id="codeIn" placeholder="MAN-M-12345" maxlength="12" autocomplete="off">
+      <button class="btn" id="bCode">Open case</button>
+      <span id="codeMsg" style="color:var(--accent);font-size:14px"></span>
+    </div>
+  </div>
+</div>
+
+<nav class="dock" id="dock" aria-label="Suspects and tools">
+  <p class="dstat" id="dstat" aria-live="polite"></p>
+  <div class="dwho" id="dwho"></div>
+  <div class="drow">
+    <div class="seg" role="group" aria-label="Tool" id="dmodes">
+      <button data-mode="place">Place</button><button data-mode="pencil">✎ Pencil</button><button data-mode="mark">✕ Mark</button>
+    </div>
+    <button class="btn" id="dUndo" aria-label="Undo">↶ Undo</button>
+  </div>
+</nav>
+<div class="veil" id="veil"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="loading" id="loading">Opening case file…</div>
+
+<script>
+// ---- Casebook puzzle engine: layout, solution, clue generation, solver ----
+const Engine = (() => {
+  function rng(seed) {
+    let s = (seed >>> 0) || 1;
+    return () => {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = (a, r) => a[Math.floor(r() * a.length)];
+  const range = n => [...Array(n).keys()];
+
+  const W = (o) => Object.assign({ inRoom: 1, notInRoom: 1, on: 1, beside: 1, row: 0, col: 0, edge: .6, interior: .5, corner: .6, same: 1, diff: 1, north: 1, west: 1, diag: 1, alone: 1, count: 1 }, o);
+  const DIFFS = {
+    easy:   { n: 4, rooms: 3, extra: 2, w: W({ inRoom: 3, on: 3, beside: 2, row: .5, col: .5, same: 1, diff: .6, north: .8, west: .8, diag: .5 }) },
+    medium: { n: 5, rooms: 4, extra: 1, w: W({ inRoom: 2, on: 2, beside: 2, row: .3, col: .3, same: 1.3, north: 1.3, west: 1.3, alone: 1.3, count: 1.3 }) },
+    hard:   { n: 6, rooms: 5, extra: 0, w: W({ inRoom: .8, notInRoom: 1.4, on: 1.6, beside: 2, same: 1.5, diff: 1.3, north: 1.3, west: 1.3, diag: 1.2, alone: 1.5, count: 1.6 }) },
+    expert: { n: 7, rooms: 6, extra: 0, w: W({ inRoom: .6, notInRoom: 1.4, on: 1.6, beside: 2, same: 1.5, diff: 1.3, north: 1.4, west: 1.4, diag: 1.3, alone: 1.6, count: 1.7 }) },
+  };
+  const DIRECT = { row: 0, col: 0, inRoom: 1, corner: 1, on: 2, count: 3 };
+
+  function nbrs(i, n) {
+    const r = Math.floor(i / n), c = i % n, out = [];
+    if (r > 0) out.push(i - n); if (r < n - 1) out.push(i + n);
+    if (c > 0) out.push(i - 1); if (c < n - 1) out.push(i + 1);
+    return out;
+  }
+
+  function makeRooms(n, k, r) {
+    for (let tries = 0; tries < 50; tries++) {
+      const room = new Array(n * n).fill(-1);
+      shuffle(range(n * n), r).slice(0, k).forEach((c, i) => room[c] = i);
+      const size = new Array(k).fill(1);
+      let left = n * n - k;
+      while (left > 0) {
+        let order = shuffle(range(k), r);
+        if (r() < 0.7) order.sort((a, b) => size[a] - size[b]);
+        for (const g of order) {
+          const fr = [];
+          for (let i = 0; i < n * n; i++) if (room[i] === -1 && nbrs(i, n).some(j => room[j] === g)) fr.push(i);
+          if (fr.length) { room[pick(fr, r)] = g; size[g]++; left--; break; }
+        }
+      }
+      if (Math.min(...size) >= Math.max(2, Math.floor(n * n / k / 2.2))) return room;
+    }
+    return null;
+  }
+
+  function makeObjects(n, theme, r) {
+    const objs = theme.objects;
+    const blockIdx = shuffle(objs.map((o, i) => i).filter(i => !objs[i].w), r).slice(0, n <= 4 ? 2 : 3);
+    const walkIdx = shuffle(objs.map((o, i) => i).filter(i => objs[i].w), r).slice(0, n >= 6 ? 3 : 2);
+    const obj = new Array(n * n).fill(null);
+    const cells = shuffle(range(n * n), r);
+    const nb = Math.round(n * n * 0.24), nw = Math.round(n * n * 0.2);
+    let k = 0;
+    for (let j = 0; j < nb; j++) obj[cells[k++]] = j < blockIdx.length ? blockIdx[j] : pick(blockIdx, r);
+    for (let j = 0; j < nw; j++) obj[cells[k++]] = j < walkIdx.length ? walkIdx[j] : pick(walkIdx, r);
+    return obj;
+  }
+
+  function makeSolution(L, r) {
+    const { n, obj, room, objects } = L;
+    for (let t = 0; t < 600; t++) {
+      const perm = shuffle(range(n), r);
+      const cells = perm.map((c, row) => row * n + c);
+      if (cells.some(i => obj[i] !== null && !objects[obj[i]].w)) continue;
+      const cnt = {};
+      cells.forEach(i => cnt[room[i]] = (cnt[room[i]] || 0) + 1);
+      const tc = cells.filter(i => cnt[room[i]] === 2);
+      if (!tc.length) continue;
+      const target = pick(tc, r);
+      const culpritCell = cells.find(i => i !== target && room[i] === room[target]);
+      const others = shuffle(cells.filter(i => i !== target && i !== culpritCell), r);
+      const culprit = Math.floor(r() * (n - 1));
+      const pos = [];
+      let k = 0;
+      for (let p = 0; p < n - 1; p++) pos[p] = p === culprit ? culpritCell : others[k++];
+      pos[n - 1] = target;
+      return { pos, culprit };
+    }
+    return null;
+  }
+
+  // ---- clue evaluation ----
+  const UNARY = new Set(['inRoom', 'notInRoom', 'on', 'beside', 'row', 'col', 'edge', 'interior', 'corner']);
+  const BINARY = new Set(['same', 'diff', 'north', 'west', 'diag']);
+  function unaryOK(c, i, L) {
+    const n = L.n, rw = Math.floor(i / n), cl = i % n, border = rw === 0 || cl === 0 || rw === n - 1 || cl === n - 1;
+    switch (c.t) {
+      case 'inRoom': return L.room[i] === c.r;
+      case 'notInRoom': return L.room[i] !== c.r;
+      case 'on': return L.obj[i] === c.o;
+      case 'beside': return nbrs(i, n).some(j => L.obj[j] === c.o);
+      case 'row': return rw === c.v;
+      case 'col': return cl === c.v;
+      case 'edge': return border;
+      case 'interior': return !border;
+      case 'corner': return (rw === 0 || rw === n - 1) && (cl === 0 || cl === n - 1);
+    }
+  }
+  function binaryOK(c, a, b, L) {
+    const n = L.n;
+    switch (c.t) {
+      case 'same': return L.room[a] === L.room[b];
+      case 'diff': return L.room[a] !== L.room[b];
+      case 'north': return Math.floor(a / n) < Math.floor(b / n);
+      case 'west': return a % n < b % n;
+      case 'diag': return Math.abs(Math.floor(a / n) - Math.floor(b / n)) === 1 && Math.abs(a % n - b % n) === 1;
+    }
+  }
+  function walkable(L, i) { return L.obj[i] === null || L.objects[L.obj[i]].w; }
+
+  // Count solutions up to `limit`. Tokens 0..n-2 are suspects, n-1 is the target.
+  function solve(L, clues, limit = 2, onSol) {
+    const n = L.n, N = n, T = n - 1, R = L.nRooms;
+    const dom = range(N).map(p => {
+      const u = clues.filter(c => UNARY.has(c.t) && c.p === p);
+      return range(n * n).filter(i => walkable(L, i) && u.every(c => unaryOK(c, i, L)));
+    });
+    if (dom.some(d => !d.length)) return 0;
+    const bin = range(N).map(() => []);
+    for (const c of clues) if (BINARY.has(c.t)) { bin[c.p].push(c); bin[c.q].push(c); }
+    const alone = clues.filter(c => c.t === 'alone').map(c => c.p);
+    const cap = new Array(R).fill(99), exact = [];
+    for (const c of clues) if (c.t === 'count') { cap[c.r] = c.k; exact.push(c); }
+    const order = range(N).sort((a, b) => dom[a].length - dom[b].length);
+    const pos = new Array(N).fill(-1), rc = new Array(R).fill(0);
+    let rows = 0, cols = 0, found = 0;
+
+    function ok(p, i) {
+      for (const c of bin[p]) {
+        const o = c.p === p ? c.q : c.p;
+        if (pos[o] < 0) continue;
+        const a = c.p === p ? i : pos[o], b = c.p === p ? pos[o] : i;
+        if (!binaryOK(c, a, b, L)) return false;
+      }
+      const rm = L.room[i];
+      if (p === T) return rc[rm] <= 1;
+      if (rc[rm] + 1 > cap[rm]) return false;
+      if (pos[T] >= 0 && L.room[pos[T]] === rm && rc[rm] >= 1) return false;
+      for (const a of alone) {
+        if (a === p) { if (rc[rm] > 0) return false; }
+        else if (pos[a] >= 0 && L.room[pos[a]] === rm) return false;
+      }
+      return true;
+    }
+    function rec(k) {
+      if (k === N) {
+        for (const c of exact) if (rc[c.r] !== c.k) return false;
+        if (rc[L.room[pos[T]]] !== 1) return false;
+        found++;
+        if (onSol) onSol(pos.slice());
+        return found >= limit;
+      }
+      const p = order[k];
+      for (const i of dom[p]) {
+        const rb = 1 << Math.floor(i / n), cb = 1 << (i % n);
+        if ((rows & rb) || (cols & cb)) continue;
+        if (!ok(p, i)) continue;
+        pos[p] = i; rows |= rb; cols |= cb; if (p !== T) rc[L.room[i]]++;
+        const stop = rec(k + 1);
+        pos[p] = -1; rows &= ~rb; cols &= ~cb; if (p !== T) rc[L.room[i]]--;
+        if (stop) return true;
+      }
+      return false;
+    }
+    rec(0);
+    return found;
+  }
+
+  function facts(L, sol, r) {
+    const { n } = L, N = n, T = n - 1, pos = sol.pos, out = [];
+    const roomsUsed = range(L.nRooms);
+    for (let p = 0; p < N; p++) {
+      const i = pos[p], rw = Math.floor(i / n), cl = i % n;
+      out.push({ t: 'inRoom', p, r: L.room[i] });
+      shuffle(roomsUsed.filter(x => x !== L.room[i]), r).slice(0, 2).forEach(x => out.push({ t: 'notInRoom', p, r: x }));
+      if (L.obj[i] !== null) out.push({ t: 'on', p, o: L.obj[i] });
+      new Set(nbrs(i, n).map(j => L.obj[j]).filter(o => o !== null && !L.objects[o].w)).forEach(o => out.push({ t: 'beside', p, o }));
+      out.push({ t: 'row', p, v: rw }, { t: 'col', p, v: cl });
+      const border = rw === 0 || cl === 0 || rw === n - 1 || cl === n - 1;
+      if ((rw === 0 || rw === n - 1) && (cl === 0 || cl === n - 1)) out.push({ t: 'corner', p });
+      else out.push({ t: border ? 'edge' : 'interior', p });
+      for (let q = 0; q < N; q++) if (q !== p) {
+        const j = pos[q];
+        if (p < q) {
+          const same = L.room[i] === L.room[j];
+          if (!(same && (p === T || q === T))) out.push({ t: same ? 'same' : 'diff', p, q });
+          if (Math.abs(rw - Math.floor(j / n)) === 1 && Math.abs(cl - j % n) === 1) out.push({ t: 'diag', p, q });
+        }
+        if (rw < Math.floor(j / n) && (p < q || r() < .5)) out.push({ t: 'north', p, q });
+        if (cl < j % n && (p < q || r() < .5)) out.push({ t: 'west', p, q });
+      }
+      if (p !== T && !pos.some((j, q) => q !== p && q !== T && L.room[j] === L.room[i])) out.push({ t: 'alone', p });
+    }
+    for (let x = 0; x < L.nRooms; x++) {
+      const k = pos.filter((j, q) => q !== T && L.room[j] === x).length;
+      out.push({ t: 'count', r: x, k });
+    }
+    return out;
+  }
+
+  function generate(theme, diff, seed) {
+    const D = DIFFS[diff], r = rng(seed * 7919 + diff.length * 104729);
+    const n = D.n;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const k = D.rooms + (n >= 5 && r() < .35 ? (r() < .5 ? -1 : 1) : 0);
+      const room = makeRooms(n, k, r);
+      if (!room) continue;
+      const obj = makeObjects(n, theme, r);
+      const L = { n, room, obj, objects: theme.objects, nRooms: k };
+      const sol = makeSolution(L, r);
+      if (!sol) continue;
+      const all = facts(L, sol, r).map(c => ({ c, key: D.w[c.t] > 0 ? -Math.log(r() || 1e-9) / D.w[c.t] : 1e9 + r() }));
+      all.sort((a, b) => a.key - b.key);
+      const pool = all.map(x => x.c);
+      const chosen = [];
+      let unique = false;
+      for (const c of pool) {
+        chosen.push(c);
+        if (chosen.length >= n - 1 && solve(L, chosen, 2) === 1) { unique = true; break; }
+      }
+      if (!unique) continue;
+      // prune: try to drop the most direct clues first, so the remaining set needs reasoning
+      const tryOrder = shuffle(chosen.slice(), r).sort((a, b) => (DIRECT[a.t] ?? 9) - (DIRECT[b.t] ?? 9));
+      let set = chosen.slice();
+      for (const c of tryOrder) {
+        const without = set.filter(x => x !== c);
+        if (solve(L, without, 2) === 1) set = without;
+      }
+      if (D.w.row === 0 && set.some(c => c.t === 'row' || c.t === 'col')) continue;
+      if (set.length < n - 1) continue;
+      // easy cases keep a couple of helpful extra clues
+      const spare = pool.filter(c => !set.includes(c) && D.w[c.t] >= 1 && (DIRECT[c.t] ?? 9) <= 2);
+      set = set.concat(shuffle(spare, r).slice(0, D.extra));
+      shuffle(set, r);
+      const kinds = { inRoom: 0, notInRoom: 0, on: 0, beside: 0, count: 1, alone: 1 };
+      set.sort((a, b) => (kinds[a.t] ?? .5) - (kinds[b.t] ?? .5));
+      return { n, room, obj, nRooms: k, sol, clues: set, seed, diff };
+    }
+    return null;
+  }
+
+  return { generate, solve, rng, shuffle, DIFFS, unaryOK, nbrs, walkable };
+})();
+
+
+// ---- Case worlds: each world has its people, rooms and furniture, and two storylines ----
+const S = (name, e, role) => ({ name, e, role });
+const B = (n, e) => ({ n, e });
+const Wk = (n, e, p, s) => ({ n, e, w: 1, p, s });
+// plot helper: kind 'm' = victim (murder-style), otherwise a missing item
+const P = (title, culprit, tname, te, intro, victim) => ({
+  title, culprit, intro,
+  target: victim ? { name: tname, e: te, victim: 1 } : { name: tname, e: te },
+  solved: `{c} was ${victim ? 'the only one alone with' : 'alone with'} ${tname}, {room}.`
+});
+const CATS = { mystery: 'Mysteries', adventure: 'Adventure', science: 'Science', fantasy: 'Fantasy', games: 'Games', movies: 'Movies', history: 'History' };
+const THEMES = [
+  { id: 'manor', code: 'MAN', place: 'Ravenmoor Manor', genre: 'Classic whodunit', cat: 'mystery', icon: '🕯️', ground: '#2a1b2d', panel: '#3a2742', accent: '#ff7b6b',
+    plots: [
+      P('Murder at Ravenmoor Manor', 'murderer', 'Lord Ravenmoor', '💀', 'A storm cut the manor off from the village. At midnight Lord Ravenmoor was found dead, and every guest was somewhere in the house. Rebuild where everyone was at the moment of the crime.', 1),
+      P('The Ravenmoor Ring', 'thief', 'the Ravenmoor ring', '💍', 'At the engagement dinner the family ring vanished from its velvet box. The storm kept everyone in the house, so the ring is still somewhere inside, and one guest was with it.')],
+    suspects: [S('Lady Ashworth', '👒', 'the widow'), S('Colonel Barrow', '🎖️', 'old army friend'), S('Dr. Fennick', '🩺', 'family doctor'), S('Miss Thistle', '📓', 'the governess'), S('Mr. Pike', '🤵', 'the butler'), S('Mabel Crumb', '🥧', 'the cook'), S('Ned Ashgrove', '🌹', 'the gardener')],
+    rooms: ['Library', 'Study', 'Kitchen', 'Ballroom', 'Conservatory', 'Dining Room', 'Great Hall'],
+    objects: [B('bookshelf', '📚'), B('grand piano', '🎹'), B('potted palm', '🪴'), B('grandfather clock', '🕰️'), B('fireplace', '🔥'), Wk('armchair', '🪑', 'in', 'sitting'), Wk('sofa', '🛋️', 'on', 'sitting'), Wk('bed', '🛏️', 'in', 'lying')] },
+  { id: 'museum', code: 'MUS', place: 'City Museum', genre: 'Heist', cat: 'adventure', icon: '💎', ground: '#0d3a40', panel: '#154a52', accent: '#ff5d7e',
+    plots: [
+      P('The Crimson Diamond Heist', 'thief', 'the Crimson Diamond', '💎', 'During the gala the lights went out for ninety seconds. When they came back, the Crimson Diamond was gone from its case. The doors were sealed, so it is still hidden somewhere in the museum, with its thief nearby.'),
+      P('After Hours at the Museum', 'murderer', 'Director Crane', '☠️', 'Museum director Felix Crane stayed late to check the new exhibition. The night guard found him dead at two in the morning. Only the people on the late list were inside.', 1)],
+    suspects: [S('Curator Hale', '🧐', 'chief curator'), S('Rocco Vance', '🔦', 'night guard'), S('Mei Lin', '🖌️', 'art restorer'), S('Penny Cross', '🎟️', 'tour guide'), S('Victor Oduya', '💼', 'billionaire donor'), S('Sal Moreno', '🧹', 'janitor'), S('Juno Park', '🎨', 'art student')],
+    rooms: ['Gallery', 'Sculpture Hall', 'Egyptian Wing', 'Gift Shop', 'Atrium', 'Archive', 'Café'],
+    objects: [B('statue', '🗿'), B('display case', '🏺'), B('dinosaur skeleton', '🦖'), B('fern', '🪴'), B('painting', '🖼️'), Wk('bench', '🪑', 'on', 'sitting'), Wk('ottoman', '🛋️', 'on', 'sitting'), Wk('stepladder', '🪜', 'on', 'standing')] },
+  { id: 'space', code: 'SPC', place: 'Station Kepler', genre: 'Sci-fi', cat: 'science', icon: '🛰️', ground: '#121640', panel: '#1d2257', accent: '#5ee6cf',
+    plots: [
+      P('Silence on Station Kepler', 'saboteur', 'Unit B-07', '🤖', 'Halfway through the orbit, the station’s repair robot, Unit B-07, went dark: someone pulled its power cell by hand. The logs were wiped, so even where it failed is a mystery. Rebuild the station at the moment of sabotage.'),
+      P('The Lost Star Chart', 'thief', 'the star chart drive', '💾', 'The only copy of the route home, a star chart on a data drive, vanished from its cradle. Nothing has left the station, so the drive is still aboard, and one crew member was holding it.')],
+    suspects: [S('Commander Osei', '👩‍🚀', 'station commander'), S('Dr. Petrova', '🧬', 'geneticist'), S('Kade Ruiz', '🔧', 'engineer'), S('Lt. Reyes', '🛸', 'shuttle pilot'), S('Ivy Moss', '🌱', 'botanist'), S('Dr. Tanaka', '💉', 'medic'), S('Cadet Pell', '🎒', 'cadet')],
+    rooms: ['Bridge', 'Hydroponics', 'Engine Bay', 'Med Bay', 'Airlock', 'Observatory', 'Mess Hall'],
+    objects: [B('console', '🖥️'), B('telescope', '🔭'), B('fuel tank', '🛢️'), B('water tank', '💧'), B('satellite dish', '📡'), Wk('cryo pod', '🧊', 'in', 'lying'), Wk('flight seat', '💺', 'in', 'strapped'), Wk('exercise bike', '🚲', 'on', 'riding')] },
+  { id: 'lab', code: 'LAB', place: 'Harlow Research Lab', genre: 'Science', cat: 'science', icon: '🧪', ground: '#17385a', panel: '#21476e', accent: '#c8f251',
+    plots: [
+      P('The Tainted Sample', 'saboteur', 'Sample X-17', '🧫', 'Three years of research hinged on Sample X-17. The night before the big announcement, someone contaminated it and hid the dish. Badge logs put everyone inside the building. Rebuild where each person was.'),
+      P('The Missing Formula', 'thief', 'the formula notebook', '📒', 'The notebook holding the new battery formula disappeared from the director’s desk. The building locked down within a minute, so the notebook, and the person who took it, are still inside.')],
+    suspects: [S('Prof. Okafor', '🎓', 'lab director'), S('Dr. Lindqvist', '⚗️', 'chemist'), S('Lena Ramos', '📊', 'postdoc'), S('Bea Quill', '📎', 'intern'), S('Gus Hart', '🧤', 'technician'), S('Dr. Sato', '🧠', 'neuroscientist'), S('Prue Abbot', '💰', 'grant officer')],
+    rooms: ['Chem Lab', 'Bio Lab', 'Cleanroom', 'Cold Room', 'Office', 'Seminar Room', 'Server Room'],
+    objects: [B('microscope', '🔬'), B('fume hood', '💨'), B('centrifuge', '🌀'), B('freezer', '🧊'), B('whiteboard', '📋'), Wk('lab stool', '🪑', 'on', 'sitting'), Wk('desk chair', '💺', 'in', 'sitting'), Wk('safety shower', '🚿', 'under', 'standing')] },
+  { id: 'tomb', code: 'TMB', place: 'Tomb of Nefer-Ka', genre: 'Archaeology', cat: 'adventure', icon: '🪲', ground: '#4a2a14', panel: '#5e3a1f', accent: '#ffcf5a',
+    plots: [
+      P('The Golden Scarab', 'thief', 'the Golden Scarab', '🪲', 'The expedition finally broke into the burial chamber, and by dawn the Golden Scarab had vanished from its plinth. The only exit was guarded all night, so it is still inside the tomb. Find who had it.'),
+      P('The Pharaoh’s Curse', 'murderer', 'Sir Reginald Wade', '⚰️', 'The diggers whispered about a curse when Sir Reginald Wade, the expedition’s patron, was found dead inside the tomb. Curses don’t leave clues. People do.', 1)],
+    suspects: [S('Prof. Dunmore', '🎩', 'expedition leader'), S('Amara Nasser', '🧭', 'local guide'), S('Cole Barker', '📷', 'photographer'), S('Iris Vale', '📜', 'linguist'), S('Tomás Ortega', '⛏️', 'chief digger'), S('Faye Lowell', '📰', 'journalist'), S('Mr. Grimsby', '💵', 'financier')],
+    rooms: ['Antechamber', 'Burial Chamber', 'Treasury', 'Hall of Pillars', 'Shrine', 'Collapsed Tunnel', 'Entrance Ramp'],
+    objects: [B('sarcophagus', '⚱️'), B('pillar', '🏛️'), B('statue', '🗿'), B('brazier', '🔥'), B('pile of rubble', '🪨'), Wk('crate', '📦', 'on', 'sitting'), Wk('ladder', '🪜', 'on', 'standing'), Wk('bedroll', '🛏️', 'on', 'lying')] },
+  { id: 'arcade', code: 'ARC', place: 'Pixel Palace Arcade', genre: 'Games', cat: 'games', icon: '🕹️', ground: '#1d0c35', panel: '#2c1550', accent: '#ff58ad',
+    plots: [
+      P('Game Over at Pixel Palace', 'thief', 'the Golden Joystick', '🏆', 'Minutes before the tournament final, the Golden Joystick trophy vanished from the prize counter. The doors were locked, so it is still inside, and one player was with it. Rebuild the arcade floor.'),
+      P('The Unplugged Final', 'saboteur', 'the master power key', '🔑', 'Mid-final, every machine in the arcade went dark. Someone had turned the master power key and pocketed it. Nobody has left since, so the key is still on someone in the building.')],
+    suspects: [S('Zoe Kwan', '⏱️', 'speedrunner'), S('Mr. Banks', '💵', 'arcade owner'), S('Dot Fixit', '🔧', 'repair tech'), S('Kai Storm', '🎥', 'streamer'), S('Benny Lee', '🧢', 'junior champion'), S('Lola Ruiz', '🎟️', 'ticket clerk'), S('Max Volt', '⚡', 'rival champion')],
+    rooms: ['Main Floor', 'Prize Counter', 'Snack Bar', 'VR Zone', 'Back Office', 'Racing Corner', 'Retro Room'],
+    objects: [B('arcade cabinet', '👾'), B('pinball machine', '🎰'), B('claw machine', '🧸'), B('air hockey table', '🏒'), B('popcorn machine', '🍿'), Wk('bean bag', '🛋️', 'on', 'lounging'), Wk('dance pad', '🎶', 'on', 'dancing'), Wk('racing seat', '🏎️', 'in', 'sitting')] },
+  { id: 'film', code: 'FLM', place: 'Starlight Studios', genre: 'Movies', cat: 'movies', icon: '🎬', ground: '#561320', panel: '#6d1d2c', accent: '#ffd98a',
+    plots: [
+      P('Cut! Death on Set', 'murderer', 'Rex Monroe', '🌟', 'Leading man Rex Monroe never made it to his final scene. He was found in the studio between takes, while the whole crew was on the lot. Rebuild the set at the moment of the crime.', 1),
+      P('The Lost Reel', 'thief', 'the final reel', '🎞️', 'The only print of the finished film vanished the night before the premiere. The studio gates were shut, so the reel is still on the lot, and one of the crew had it.')],
+    suspects: [S('Vera Vane', '📣', 'the director'), S('Jax Steel', '🤸', 'stunt double'), S('Coco Bell', '💄', 'make-up artist'), S('Milo Grant', '✍️', 'screenwriter'), S('Gloria Hart', '💼', 'producer'), S('Dahlia Rose', '🌹', 'rival star'), S('Ozzie Penn', '🎥', 'camera operator')],
+    rooms: ['Sound Stage', 'Make-up Trailer', 'Props Room', 'Editing Suite', 'Green Room', 'Backlot', 'Wardrobe'],
+    objects: [B('film camera', '📹'), B('spotlight', '💡'), B('prop crate', '📦'), B('mirror', '🪞'), B('costume rack', '👗'), Wk("director's chair", '🪑', 'in', 'sitting'), Wk('couch', '🛋️', 'on', 'lounging'), Wk('make-up chair', '💺', 'in', 'sitting')] },
+  { id: 'wizard', code: 'WIZ', place: 'Thornwick Academy', genre: 'Wizard school', cat: 'fantasy', icon: '🪶', ground: '#1c2a5e', panel: '#263775', accent: '#ff9ad8',
+    plots: [
+      P('The Stolen Phoenix Feather', 'thief', 'the Phoenix Feather', '🪶', 'The Phoenix Feather, the academy’s most precious relic, was lifted from its stand during the midwinter feast. A tracking charm says it never left the castle. Find who had it.'),
+      P('The Stone Owl', 'spell-caster', 'Hoot the owl', '🦉', 'At dawn, Hoot, the headmistress’s owl, was found turned to stone. That spell only works at arm’s length, so whoever cast it was in the room with Hoot.', 1)],
+    suspects: [S('Archmage Orla', '🧙‍♀️', 'headmistress'), S('Fen Brightwick', '🧹', 'apprentice'), S('Brio Ashcombe', '⚗️', 'alchemist'), S('Lyric Dell', '🎻', 'court bard'), S('Sir Cadwin', '🛡️', 'castle knight'), S('Morwen Hollow', '🐈‍⬛', 'hedge witch'), S('Grum Stonefist', '⚒️', 'dwarf smith')],
+    rooms: ['Great Hall', 'Potion Lab', 'Tower Library', 'Dragon Stable', 'Dungeon', 'Star Chamber', 'Armoury'],
+    objects: [B('crystal ball', '🔮'), B('candelabra', '🕯️'), B('barrel', '🛢️'), B('weapon rack', '🗡️'), B('spell lectern', '📖'), Wk('pile of straw', '🌾', 'on', 'lying'), Wk('mushroom ring', '🍄', 'in', 'standing'), Wk('throne', '👑', 'on', 'sitting')] },
+  { id: 'pirate', code: 'PIR', place: 'The Silver Gull', genre: 'Pirate tale', cat: 'adventure', icon: '🏴‍☠️', ground: '#0b3b5c', panel: '#134a70', accent: '#ff8a5c',
+    plots: [
+      P('Mutiny on the Silver Gull', 'thief', 'the treasure map', '🗺️', 'Three days from Skull Reef, the captain’s treasure map went missing from his sea chest. No boat has left the ship, so the map is still aboard. Rebuild the deck plan and find who held it.'),
+      P('Dead Men Tell No Tales', 'murderer', 'Old Jonah', '💀', 'Old Jonah, the bosun who knew where the gold was buried, was found lifeless below decks during the night watch. The sea all around means the killer is still aboard.', 1)],
+    suspects: [S('Captain Morrow', '🧔', 'the captain'), S('Briggs', '⚓', 'first mate'), S('Salty Sue', '🍖', "ship's cook"), S('Wren Ashby', '🧭', 'navigator'), S('Flint', '🎇', 'master gunner'), S('Tam', '🧢', 'cabin boy'), S('Polly Quell', '🦜', 'lookout')],
+    rooms: ['Main Deck', "Captain's Cabin", 'Galley', 'Cargo Hold', 'Gun Deck', 'Brig', 'Crew Quarters'],
+    objects: [B('barrel', '🛢️'), B('cannon', '🧨'), B('mast', '🪵'), B('treasure chest', '💰'), B('crate', '📦'), Wk('hammock', '🛏️', 'in', 'lying'), Wk('coil of rope', '🪢', 'on', 'sitting'), Wk('stool', '🪑', 'on', 'sitting')] },
+
+  // ---- new worlds ----
+  { id: 'west', code: 'WST', place: 'Dustwater Gulch', genre: 'Western', cat: 'adventure', icon: '🤠', ground: '#5a2c16', panel: '#6e3a20', accent: '#ffc65c',
+    plots: [
+      P('The Dustwater Gold Robbery', 'robber', 'the bag of gold', '💰', 'The stagecoach gold was locked in the bank safe overnight. By sunrise the safe was empty, but the sheriff had sealed the town before anyone could ride out. The gold, and its robber, are still in Dustwater.'),
+      P('Showdown at Dustwater', 'murderer', 'Sheriff Coyle', '⭐', 'Sheriff Coyle was found dead at first light, and everyone in town swears they were fast asleep. One of them was standing right beside him.', 1)],
+    suspects: [S('Doc Holloway', '🩺', 'town doctor'), S('Belle Starling', '🎲', 'card dealer'), S('Jed Cutter', '🐎', 'ranch hand'), S('Ma Perkins', '🍲', 'boarding-house owner'), S('Silas Crane', '📜', 'land agent'), S('Lottie May', '🎹', 'saloon pianist'), S('Hank Ruddle', '⚒️', 'blacksmith')],
+    rooms: ['Saloon', "Sheriff's Office", 'Bank', 'General Store', 'Livery Stable', 'Jail', 'Hotel'],
+    objects: [B('cactus', '🌵'), B('barrel', '🛢️'), B('wagon wheel', '🛞'), B('strongbox', '🧰'), B('stove', '🔥'), Wk('hay bale', '🌾', 'on', 'sitting'), Wk('rocking chair', '🪑', 'in', 'rocking'), Wk('bunk', '🛏️', 'on', 'lying')] },
+  { id: 'fairy', code: 'FRY', place: 'Kingdom of Larkspur', genre: 'Fairy tale', cat: 'fantasy', icon: '🏰', ground: '#24402a', panel: '#2f5136', accent: '#ffb3c7',
+    plots: [
+      P('The Glass Slipper', 'thief', 'the glass slipper', '👠', 'At midnight the royal ball ended in chaos and the glass slipper vanished from the palace steps. The drawbridge went up at once, so it is still inside the castle walls.'),
+      P('The Poisoned Apple', 'poisoner', 'Princess Rosalind', '🍎', 'Princess Rosalind took one bite of a gift apple and fell into an enchanted sleep. The apple was handed to her in person, so the giver was the only one with her.', 1)],
+    suspects: [S('Queen Morgessa', '🪞', 'the stepmother queen'), S('Prince Alder', '🤴', 'visiting prince'), S('Granny Wren', '🧶', 'royal nanny'), S('Pip', '🃏', 'court jester'), S('Bram', '🏹', 'royal huntsman'), S('Godmother Elva', '✨', 'fairy godmother'), S('Tobble', '🐸', 'enchanted toad')],
+    rooms: ['Throne Room', 'Ballroom', 'Tall Tower', 'Royal Kitchen', 'Rose Garden', 'Stables', 'Dungeon'],
+    objects: [B('rose bush', '🌹'), B('fountain', '⛲'), B('pumpkin coach', '🎃'), B('stone pillar', '🏛️'), B('candlestand', '🕯️'), Wk('velvet sofa', '🛋️', 'on', 'sitting'), Wk('canopy bed', '🛏️', 'in', 'lying'), Wk('garden bench', '🪑', 'on', 'sitting')] },
+  { id: 'chess', code: 'CHS', place: 'Grandmaster Open', genre: 'Chess tournament', cat: 'games', icon: '♟️', ground: '#4a3326', panel: '#5c4131', accent: '#7fd6ff',
+    plots: [
+      P('The Champion’s Medal', 'thief', 'the gold medal', '🥇', 'Just before the prize-giving, the champion’s gold medal disappeared from its stand. The hall doors were locked for the final round, so it never left the building.'),
+      P('Checkmate', 'murderer', 'Grandmaster Volkov', '♟️', 'Grandmaster Volkov collapsed between rounds, poisoned. The arbiters closed the venue at once. Somebody was alone with him when it happened.', 1)],
+    suspects: [S('Anya Petrenko', '⚡', 'young challenger'), S('Arbiter Lowe', '⚖️', 'chief arbiter'), S('Raj Mehta', '⏱️', 'former champion'), S('Coach Duval', '📋', 'star coach'), S('Sonia Reyes', '🎙️', 'commentator'), S('Theo Blum', '📷', 'press photographer'), S('Mrs. Albright', '🫖', 'tea lady')],
+    rooms: ['Main Hall', 'Analysis Room', 'Press Room', 'Café', "Players' Lounge", 'Cloakroom', "Arbiter's Office"],
+    objects: [B('demo board', '🖼️'), B('trophy cabinet', '🏆'), B('coat rack', '🧥'), B('potted ficus', '🪴'), B('vending machine', '🥤'), Wk("player's chair", '🪑', 'in', 'sitting'), Wk('sofa', '🛋️', 'on', 'sitting'), Wk('press seat', '💺', 'in', 'sitting')] },
+  { id: 'noir', code: 'NOR', place: 'The Velvet Room', genre: 'Film noir', cat: 'movies', icon: '🎷', ground: '#1e2e3a', panel: '#283c4b', accent: '#ff6b6b',
+    plots: [
+      P('Last Song at the Velvet Room', 'murderer', 'Lucky Marino', '💀', 'Club owner Lucky Marino was found dead during the band’s last set. Rain kept every guest inside, and every one of them has a story. Rebuild the club at the moment the music stopped.', 1),
+      P('The Black Pearl Necklace', 'thief', 'the black pearl necklace', '📿', 'A socialite’s black pearl necklace slipped off her neck on the dance floor and never hit the ground. The doors have been watched all night, so the pearls are still in the club.')],
+    suspects: [S('Vivian Cole', '🎤', 'torch singer'), S('Frankie Bloom', '🎷', 'saxophonist'), S('Officer Daly', '👮', 'beat cop'), S('Mona Gilt', '💋', 'socialite'), S('Eddie Knox', '🍸', 'bartender'), S('Nicky Benedetti', '🎲', 'gambler'), S('Ruby Lane', '📸', 'gossip columnist')],
+    rooms: ['Main Floor', 'Bar', 'Stage', 'Back Office', 'Kitchen', 'Coat Check', 'Alley Door'],
+    objects: [B('grand piano', '🎹'), B('drum kit', '🥁'), B('jukebox', '📻'), B('potted palm', '🌴'), B('bar counter', '🍾'), Wk('booth', '🛋️', 'in', 'sitting'), Wk('bar stool', '🪑', 'on', 'sitting'), Wk('dance floor tile', '💃', 'on', 'dancing')] },
+  { id: 'dino', code: 'DNO', place: 'Isla Fossila', genre: 'Dinosaur park', cat: 'science', icon: '🦕', ground: '#1f4a2c', panel: '#295a37', accent: '#ffb35c',
+    plots: [
+      P('The Missing Egg', 'thief', 'the T. rex egg', '🥚', 'The first T. rex egg in a hundred million years vanished from the incubator an hour before the press tour. The island ferry hasn’t sailed, so the egg is still here, and someone is keeping it warm.'),
+      P('The Cloning Vial', 'thief', 'the DNA vial', '🧬', 'A vial of mammoth DNA, worth more than the whole park, was lifted from the cold store. The helicopter is grounded by the storm, so the vial, and its thief, are still on the island.')],
+    suspects: [S('Dr. Ana Ruiz', '⛏️', 'paleontologist'), S('Warden Kowalski', '🗝️', 'park warden'), S('Mr. Thorne', '💼', 'park investor'), S('Kip', '🧒', 'young visitor'), S('Dr. Mbeki', '🧪', 'geneticist'), S('Jess Calder', '🗺️', 'tour driver'), S('Nadia Fox', '🎥', 'documentary maker')],
+    rooms: ['Hatchery', 'Visitor Centre', 'Raptor Pen', 'Control Room', 'Jungle Trail', 'Gift Shop', 'Helipad'],
+    objects: [B('giant fern', '🌿'), B('boulder', '🪨'), B('fossil skeleton', '🦴'), B('computer', '🖥️'), B('electric fence', '⚡'), Wk('jeep', '🚙', 'in', 'sitting'), Wk('fallen log', '🪵', 'on', 'sitting'), Wk('lookout ladder', '🪜', 'on', 'standing')] },
+  { id: 'ocean', code: 'OCN', place: 'Deepwater Base Coral-6', genre: 'Ocean science', cat: 'science', icon: '🐙', ground: '#063049', panel: '#0d3f5e', accent: '#ff806e',
+    plots: [
+      P('The Giant Pearl', 'thief', 'the giant pearl', '🦪', 'A pearl the size of a fist, found on the reef that morning, vanished from the lab. The base is three hundred metres down, so it is still inside, and one person was with it.'),
+      P('Pressure Drop', 'saboteur', 'the oxygen regulator', '🫧', 'Someone unscrewed the main oxygen regulator and hid it. The backup will last a few hours. Find the regulator, and whoever was with it, before the air runs thin.')],
+    suspects: [S('Dr. Kai Nakoa', '🐚', 'marine biologist'), S('Captain Hollis', '⚓', 'base captain'), S('Mira Solberg', '🤿', 'diver'), S('Otto Brandt', '🔧', 'engineer'), S('Dr. Leila Haddad', '🦈', 'shark researcher'), S('Finn Doyle', '🍳', 'cook'), S('Ada Lin', '📡', 'radio officer')],
+    rooms: ['Moon Pool', 'Control Room', 'Aquarium Lab', 'Galley', 'Bunk Room', 'Airlock', 'Observation Dome'],
+    objects: [B('fish tank', '🐠'), B('diving bell', '🔔'), B('pump', '🛢️'), B('coral case', '🪸'), B('sonar screen', '🖥️'), Wk('bunk', '🛏️', 'in', 'lying'), Wk('swivel chair', '💺', 'in', 'sitting'), Wk('dive bench', '🪑', 'on', 'sitting')] },
+  { id: 'rome', code: 'ROM', place: 'Villa of Senator Varro', genre: 'Ancient Rome', cat: 'history', icon: '🏛️', ground: '#6b2d1a', panel: '#7e3a24', accent: '#ffd27a',
+    plots: [
+      P('A Cup for the Senator', 'poisoner', 'Senator Varro', '🍷', 'At the end of the feast Senator Varro drank a last cup of wine and never stood up again. The cup was handed to him by the one guest beside him.', 1),
+      P('The Emperor’s Seal', 'thief', 'the imperial seal ring', '💍', 'The emperor lent Varro his seal ring for one night. By morning it was gone. The villa gates were barred, so the ring, and its thief, never left.')],
+    suspects: [S('Lady Livia', '💎', "the senator's wife"), S('Marcus Galen', '🩺', 'physician'), S('Quintus Rufus', '⚔️', 'retired general'), S('Tullia', '📜', 'scribe'), S('Felix', '🍇', 'wine steward'), S('Aulus', '🎭', 'actor'), S('Nerva', '🪙', 'moneylender')],
+    rooms: ['Atrium', 'Bath House', 'Dining Hall', 'Garden', 'Kitchen', 'Library', 'Shrine'],
+    objects: [B('column', '🏛️'), B('statue', '🗿'), B('fountain', '⛲'), B('amphora', '🏺'), B('brazier', '🔥'), Wk('dining couch', '🛋️', 'on', 'reclining'), Wk('bath pool', '🛁', 'in', 'bathing'), Wk('stone bench', '🪑', 'on', 'sitting')] },
+  { id: 'hotel', code: 'HTL', place: 'The Hollowmere Hotel', genre: 'Ghost story', cat: 'mystery', icon: '👻', ground: '#2b3340', panel: '#364151', accent: '#9ef0d2',
+    plots: [
+      P('The Night of the Séance', 'murderer', 'Ashby Crowe', '💀', 'The guests blamed the hotel ghost when owner Ashby Crowe was found dead on the night of the séance. Ghosts leave no footprints. People do.', 1),
+      P('The Silver Séance Bell', 'thief', 'the silver séance bell', '🛎️', 'The bell that “calls the spirits” vanished mid-séance when the candles blew out. The fog is too thick to leave, so the bell is still in the hotel.')],
+    suspects: [S('Madame Zora', '🔮', 'medium'), S('Mr. Pemberton', '🧳', 'travelling salesman'), S('Nurse Agnes', '🩹', 'night nurse'), S('Lily Crowe', '🖤', "owner's niece"), S('Ollie', '🎩', 'bellboy'), S('Prof. Hume', '🦇', 'ghost hunter'), S('Mrs. Grey', '🗝️', 'housekeeper')],
+    rooms: ['Lobby', 'Ballroom', 'Room 13', 'Kitchen', 'Library', 'Attic', 'Cellar'],
+    objects: [B('grandfather clock', '🕰️'), B('suit of armour', '🛡️'), B('old piano', '🎹'), B('wardrobe', '🚪'), B('candelabra', '🕯️'), Wk('four-poster bed', '🛏️', 'in', 'lying'), Wk('armchair', '🪑', 'in', 'sitting'), Wk('rocking horse', '🐴', 'on', 'sitting')] },
+  { id: 'train', code: 'TRN', place: 'The Night Express', genre: 'Railway mystery', cat: 'mystery', icon: '🚂', ground: '#3a2a1e', panel: '#4b3627', accent: '#7ec8ff',
+    plots: [
+      P('Death in the Sleeper Car', 'murderer', 'Count Ottavio', '💀', 'Snow stopped the night express in the mountains. By morning Count Ottavio was dead, and the drifts meant nobody could have left the train.', 1),
+      P('The Diplomat’s Briefcase', 'thief', 'the secret briefcase', '💼', 'A diplomat’s briefcase full of treaty papers disappeared somewhere between two tunnels. The train hasn’t stopped since, so the case is still aboard.')],
+    suspects: [S('Princess Irina', '👸', 'exiled princess'), S('Inspector Hale', '🔍', 'retired inspector'), S('Pavel', '🎫', 'conductor'), S('Dr. Lisle', '🩺', 'travelling surgeon'), S('Clara Finch', '🖋️', 'novelist'), S('Chef Bastien', '🍳', 'dining-car chef'), S('Major Holt', '🎖️', 'retired officer')],
+    rooms: ['Dining Car', 'Sleeper Car', 'Lounge Car', 'Baggage Car', 'Kitchen Car', 'Observation Car', 'Engine'],
+    objects: [B('luggage pile', '🧳'), B('stove', '🔥'), B('oil lamp', '🪔'), B('dining table', '🍽️'), B('trunk', '🧰'), Wk('sleeper bunk', '🛏️', 'in', 'lying'), Wk('velvet seat', '💺', 'in', 'sitting'), Wk('armchair', '🪑', 'in', 'sitting')] },
+];
+
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const COLORS = ['#e5533d', '#2f7fd1', '#e9a21a', '#8a5cd6', '#2fa36b', '#d9478d'];
+const TINTS = ['#f2d9b8', '#cde6c6', '#c9daf3', '#f2ccd6', '#dcd0f2', '#efe6a8', '#c3e7e2'];
+const DL = { easy: 'E', medium: 'M', hard: 'H', expert: 'X' }, LD = { E: 'easy', M: 'medium', H: 'hard', X: 'expert' };
+const DN = { easy: 'Easy 4×4', medium: 'Medium 5×5', hard: 'Hard 6×6', expert: 'Expert 7×7' };
+const LETTERS = 'ABCDEFG';
+const NUMW = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+let G = null, libDiff = LS.get('cb.diff', 'medium'), libCat = 'all', stats = LS.get('cb.stats', {});
+for (const k of ['solved', 'best', 'daily', 'plots']) stats[k] = stats[k] || {};
+let msgTimer = null, giveArm = false;
+
+const codeOf = (th, d, s) => `${th.code}-${DL[d]}-${s}`;
+function parseCode(s) {
+  const m = /^([A-Z]{3})-([EMHX])-(\d{1,6})$/.exec(String(s).trim().toUpperCase());
+  if (!m) return null;
+  const th = THEMES.find(t => t.code === m[1]);
+  return th ? { th, diff: LD[m[2]], seed: +m[3] } : null;
+}
+function daily() {
+  const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  return { th: THEMES[day % THEMES.length], diff: 'medium', seed: (Math.imul(day, 2654435761) >>> 0) % 90000 + 10000, key: String(day),
+    label: d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) };
+}
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const art = w => /^[aeiou]/i.test(w) ? 'an' : 'a';
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const rowOf = i => Math.floor(i / G.n), colOf = i => i % G.n;
+const cellName = i => LETTERS[colOf(i)] + (rowOf(i) + 1);
+
+function applyTheme(th) {
+  const r = document.documentElement.style;
+  r.setProperty('--ground', th.ground); r.setProperty('--panel', th.panel); r.setProperty('--accent', th.accent);
+}
+
+// ---------- game setup ----------
+function openCase(world, diff, seed, saved) {
+  let th = world;
+  $('#loading').classList.add('on');
+  applyTheme(th);
+  setTimeout(() => {
+    let p = null, s = seed;
+    for (let k = 0; k < 5 && !p; k++, s++) p = Engine.generate(th, diff, s);
+    seed = s - 1;
+    const plotIdx = seed % world.plots.length;
+    th = { ...world, ...world.plots[plotIdx], plotIdx };
+    const n = p.n, r = Engine.rng(seed * 31 + 17);
+    const sus = Engine.shuffle(th.suspects.slice(), r).slice(0, n - 1);
+    const roomNames = Engine.shuffle(th.rooms.slice(), r).slice(0, p.nRooms);
+    const tints = Engine.shuffle(TINTS.slice(), r);
+    G = {
+      th, world, diff, seed, code: codeOf(th, diff, seed), p, n,
+      L: { n, room: p.room, obj: p.obj, objects: th.objects, nRooms: p.nRooms },
+      toks: sus.map((x, i) => ({ ...x, c: COLORS[i] })).concat([{ ...th.target, role: th.target.victim ? 'the victim' : 'the missing piece', c: '#211b22', tg: 1 }]),
+      roomNames, tints, place: new Array(n).fill(-1), marks: [], crossed: [], sel: -1, mode: 'place',
+      hints: 0, wrong: 0, elapsed: 0, done: null, hist: [], fresh: -1, cand: new Array(n * n).fill(0)
+    };
+    G.Lwalk = G.p.obj.map(x => x === null || th.objects[x].w);
+    if (saved && saved.code === G.code) for (const k of ['place', 'marks', 'cand', 'crossed', 'hints', 'wrong', 'elapsed', 'done']) if (saved[k] !== undefined) G[k] = saved[k];
+    if (!Array.isArray(G.cand) || G.cand.length !== n * n) G.cand = new Array(n * n).fill(0);
+    if (G.done) G.place = G.p.sol.pos.slice();
+    giveArm = false;
+    $('#loading').classList.remove('on');
+    $('#lib').classList.remove('on');
+    renderAll();
+    say(G.done ? 'This case is closed. Open a new one from All cases.' : 'Pick someone from “On the map”, then tap a square to place them.');
+    save();
+  }, 40);
+}
+function snap() { return G ? { code: G.code, place: G.place, marks: G.marks, cand: G.cand, crossed: G.crossed, hints: G.hints, wrong: G.wrong, elapsed: G.elapsed, done: G.done } : null; }
+function save() { if (G) LS.set('cb.cur', snap()); }
+function pushHist() { G.hist.push(JSON.stringify({ place: G.place, marks: G.marks, cand: G.cand })); if (G.hist.length > 200) G.hist.shift(); }
+
+// ---------- text ----------
+function nm(p, start) {
+  const t = G.toks[p], name = start ? cap(t.name) : t.name;
+  return `<span class="nm" style="--c:${t.c}"><i></i>${esc(name)}</span>`;
+}
+const ON_ROOMS = /^(Stage|Sound Stage|Main Deck|Gun Deck|Backlot|Helipad|Jungle Trail|Entrance Ramp|Main Floor|Bridge|Dance Floor)$/;
+const inThe = name => (ON_ROOMS.test(name) ? 'on' : 'in') + ' the';
+const rmName = x => `<span class="rm" style="--t:${G.tints[x]}">${esc(G.roomNames[x])}</span>`;
+function clueHTML(c) {
+  const o = c.o !== undefined ? G.th.objects[c.o] : null, isT = c.p === G.n - 1;
+  switch (c.t) {
+    case 'inRoom': return `${nm(c.p, 1)} was ${inThe(G.roomNames[c.r])} ${rmName(c.r)}.`;
+    case 'notInRoom': return `${nm(c.p, 1)} was not ${inThe(G.roomNames[c.r])} ${rmName(c.r)}.`;
+    case 'on': return `${nm(c.p, 1)} was ${isT ? '' : o.s + ' '}${o.p} ${art(o.n)} ${esc(o.n)} ${o.e}.`;
+    case 'beside': return `${nm(c.p, 1)} was right next to ${art(o.n)} ${esc(o.n)} ${o.e}.`;
+    case 'row': return `${nm(c.p, 1)} was in row ${c.v + 1}.`;
+    case 'col': return `${nm(c.p, 1)} was in column ${LETTERS[c.v]}.`;
+    case 'edge': return `${nm(c.p, 1)} was against an outer wall.`;
+    case 'interior': return `${nm(c.p, 1)} was not against any outer wall.`;
+    case 'corner': return `${nm(c.p, 1)} was in a corner of the map.`;
+    case 'same': return `${nm(c.p, 1)} and ${nm(c.q)} were in the same room.`;
+    case 'diff': return `${nm(c.p, 1)} and ${nm(c.q)} were in different rooms.`;
+    case 'north': return `${nm(c.p, 1)} was somewhere north of ${nm(c.q)}.`;
+    case 'west': return `${nm(c.p, 1)} was somewhere west of ${nm(c.q)}.`;
+    case 'diag': return `${nm(c.p, 1)} and ${nm(c.q)} were diagonal neighbours.`;
+    case 'alone': return `No other suspect was in the same room as ${nm(c.p)}.`;
+    case 'count': return c.k === 0 ? `Nobody was ${inThe(G.roomNames[c.r])} ${rmName(c.r)}.` : `Exactly ${NUMW[c.k]} suspect${c.k > 1 ? 's were' : ' was'} ${inThe(G.roomNames[c.r])} ${rmName(c.r)}.`;
+  }
+}
+
+// ---------- render ----------
+function conflicts() {
+  const bad = new Set(), n = G.n;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+    const x = G.place[a], y = G.place[b];
+    if (x < 0 || y < 0) continue;
+    if (rowOf(x) === rowOf(y) || colOf(x) === colOf(y)) { bad.add(a); bad.add(b); }
+  }
+  return bad;
+}
+function renderAll() { renderHead(); renderBoard(); renderTray(); renderClues(); renderTools(); }
+function renderHead() {
+  const th = G.th, t = G.toks[G.n - 1];
+  $('#meta').innerHTML = `<span>${esc(th.genre)}</span><span>${esc(th.place)}</span><span>${DN[G.diff]}</span><span class="code" title="Share this code to replay the same case">${G.code}</span><span class="clock" id="clock">⏱ ${fmt(G.elapsed)}</span>`;
+  $('#title').textContent = th.title;
+  $('#intro').textContent = th.intro;
+  $('#goal').innerHTML = `<span style="font-size:24px">${t.e}</span><span>Find the <b>${th.culprit}</b>: the only suspect who was in the same room as ${esc(t.name)}.</span>`;
+  document.title = 'Casebook: ' + th.place;
+}
+function labelCells() {
+  const L = G.L, n = G.n, out = {};
+  for (let x = 0; x < L.nRooms; x++) {
+    let best = -1, score = -1;
+    for (let i = 0; i < n * n; i++) if (L.room[i] === x) {
+      const right = colOf(i) < n - 1 && L.room[i + 1] === x;
+      const s = (right ? 4 : 0) + (L.obj[i] === null ? 2 : 0) + (n * n - i) / (n * n);
+      if (s > score) { score = s; best = i; }
+    }
+    out[best] = x;
+  }
+  return out;
+}
+function renderBoard() {
+  const n = G.n, L = G.L, bad = conflicts(), labels = labelCells();
+  let cells = '';
+  for (let i = 0; i < n * n; i++) {
+    const r = rowOf(i), c = colOf(i), rm = L.room[i];
+    const bt = r === 0 || L.room[i - n] !== rm ? 3 : 0, bl = c === 0 || L.room[i - 1] !== rm ? 3 : 0;
+    const thin = 'rgba(70,45,35,.16)';
+    const style = `--t:${G.tints[rm]};border-top:${bt ? '3px solid var(--wall)' : (r ? '1px solid ' + thin : '0')};border-left:${bl ? '3px solid var(--wall)' : (c ? '1px solid ' + thin : '0')}`;
+    const o = L.obj[i] !== null ? G.th.objects[L.obj[i]] : null;
+    const who = G.place.indexOf(i);
+    const pens = who < 0 && !G.done ? G.toks.map((t, p) => p).filter(p => (G.cand[i] >> p) & 1 && G.place[p] < 0) : [];
+    const cls = ['cell', o && !o.w ? 'blk' : '', who >= 0 ? 'has' : '', pens.length ? 'hasp' : '', G.marks.includes(i) && who < 0 ? 'mk' : ''].join(' ');
+    let inner = labels[i] !== undefined ? `<span class="rl">${esc(G.roomNames[labels[i]])}</span>` : '';
+    if (o) inner += `<span class="ob ${o.w ? 'w' : 'b'}" title="${esc(o.n)}">${o.e}</span>`;
+    if (who >= 0) {
+      const t = G.toks[who];
+      inner += `<span class="tok${t.tg ? ' tg' : ''}${who === G.sel ? ' sel' : ''}${bad.has(who) ? ' bad' : ''}${who === G.fresh ? ' new' : ''}" style="--c:${t.c}" title="${esc(t.name)}">${t.e}</span>`;
+    }
+    if (pens.length) inner += `<span class="pen">${pens.map(p => `<span class="pd${G.toks[p].tg ? ' tg' : ''}${p === G.sel ? ' on' : ''}" style="--c:${G.toks[p].c};grid-area:${Math.floor(p / 3) + 1}/${p % 3 + 1}">${G.toks[p].e}</span>`).join('')}</span>`;
+    const label = `${cellName(i)}, ${G.roomNames[rm]}${o ? ', ' + o.n : ''}${who >= 0 ? ', ' + G.toks[who].name : ''}${pens.length ? ', maybe ' + pens.map(p => G.toks[p].name).join(', ') : ''}`;
+    cells += `<div class="${cls}" style="${style}" data-i="${i}" role="button" tabindex="-1" aria-label="${esc(label)}">${inner}</div>`;
+  }
+  G.fresh = -1;
+  const stamp = G.done ? `<div class="stamp${G.done === 'lost' ? ' lost' : ''}">${G.done === 'won' ? 'CASE CLOSED' : 'UNSOLVED'}</div>` : '';
+  $('#map').style.setProperty('--n', n);
+  $('#map').innerHTML = `<div class="cmp" title="North is up">N↑</div>
+    <div class="cx">${[...Array(n)].map((_, c) => `<span>${LETTERS[c]}</span>`).join('')}</div>
+    <div class="cy">${[...Array(n)].map((_, r) => `<span>${r + 1}</span>`).join('')}</div>
+    <div class="paper" style="position:relative"><div class="board${G.sel >= 0 && !G.done ? ' focus' : ''}" id="board">${cells}</div>${stamp}</div>`;
+  $('#legend').innerHTML = G.roomNames.map((x, k) => `<span><i class="sw" style="--t:${G.tints[k]}"></i>${esc(x)}</span>`).join('') + `<span>▨ blocked: nobody can stand there</span>`;
+}
+const candCount = p => G.cand.reduce((s, b) => s + ((b >> p) & 1), 0);
+function trayAt(p, bad) {
+  if (G.place[p] >= 0) return `<span class="at" style="${bad.has(p) ? 'color:#ff6b6b' : ''}">${cellName(G.place[p])}</span>`;
+  const k = candCount(p);
+  if (!k) return '<span class="at">—</span>';
+  return `<span class="at${k === 1 ? ' one' : ''}">${k === 1 ? '1 left ✎' : k + ' ✎'}</span>`;
+}
+const shortName = t => { const w = t.name.replace(/^the /i, '').split(' '); return cap(w.length > 1 && /^(Dr\.|Mr\.|Mrs\.|Miss|Lady|Lord|Sir|Prof\.|Lt\.|Cadet|Captain|Commander|Curator|Officer|Arbiter|Coach|Warden|Inspector|Chef|Major|Princess|Prince|Queen|Godmother|Granny|Archmage|Madame|Nurse|Doc|Ma|Grandmaster|Senator)$/.test(w[0]) ? w[w.length - 1] : w[0]); };
+function renderDock() {
+  if (!G) return;
+  const bad = conflicts();
+  $('#dwho').innerHTML = G.toks.map((t, p) => {
+    const at = G.place[p], k = at < 0 ? candCount(p) : 0;
+    const badge = at >= 0 ? `<span class="db${bad.has(p) ? ' bad' : ''}">${cellName(at)}</span>` : k ? `<span class="db${k === 1 ? ' one' : ''}">✎${k}</span>` : '<span class="db"></span>';
+    return `<button class="dk${at >= 0 ? ' placed' : ''}" data-p="${p}" aria-pressed="${p === G.sel}" aria-label="${esc(t.name)}${at >= 0 ? ' at ' + cellName(at) : ''}"><span class="disc${t.tg ? ' tg' : ''}" style="--c:${t.c}">${t.e}</span><span class="dn">${esc(shortName(t))}</span>${badge}</button>`;
+  }).join('');
+  document.querySelectorAll('#dmodes button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.mode === G.mode); b.disabled = !!G.done; });
+  $('#dUndo').disabled = !!G.done || !G.hist.length;
+}
+function renderTray() {
+  renderDock();
+  const bad = conflicts();
+  $('#tray').innerHTML = G.toks.map((t, p) => `<button class="who" data-p="${p}" aria-pressed="${p === G.sel}">
+      <span class="disc${t.tg ? ' tg' : ''}" style="--c:${t.c}">${t.e}</span>
+      <span><span class="nm2">${esc(t.name.charAt(0).toUpperCase() + t.name.slice(1))}</span><span class="rl2">${esc(t.role)}${p < 9 ? ' · key ' + (p + 1) : ''}</span></span>
+      ${trayAt(p, bad)}</button>`).join('');
+  $('#placed').textContent = `${G.place.filter(x => x >= 0).length} of ${G.n} placed`;
+}
+function renderClues() {
+  $('#clues').innerHTML = G.p.clues.map((c, k) => `<li class="${G.crossed.includes(k) ? 'done' : ''}"><button data-k="${k}"><span>${clueHTML(c)}</span></button></li>`).join('');
+}
+function renderTools() {
+  $('#mPlace').setAttribute('aria-pressed', G.mode === 'place');
+  $('#mMark').setAttribute('aria-pressed', G.mode === 'mark');
+  $('#mPen').setAttribute('aria-pressed', G.mode === 'pencil');
+  renderDock();
+  $('#penbar').classList.toggle('on', G.mode === 'pencil' && !G.done);
+  $('#bFill').disabled = $('#bClr').disabled = G.sel < 0 || G.place[G.sel] >= 0;
+  for (const id of ['#bUndo', '#bHint', '#bCheck', '#bAccuse', '#bRestart', '#bGive']) $(id).disabled = !!G.done;
+  $('#bUndo').disabled = !!G.done || !G.hist.length;
+  $('#bGive').textContent = giveArm ? 'Tap again to reveal the answer' : 'Give up and reveal';
+}
+function say(t, warn) {
+  const s = $('#status'); s.textContent = t; s.classList.toggle('warn', !!warn);
+  const d = $('#dstat'); d.textContent = t; d.classList.toggle('warn', !!warn);
+}
+
+// ---------- interaction ----------
+function selectTok(p) {
+  if (G.done) return;
+  G.sel = G.sel === p ? -1 : p;
+  if (G.sel >= 0) {
+    const t = G.toks[p];
+    if (G.mode === 'pencil') say(G.place[p] >= 0 ? `${cap(t.name)} is already placed at ${cellName(G.place[p])}.` : `Pencil: tap every square where ${t.name} might be. Tap again to erase.`);
+    else say(G.place[p] >= 0 ? `${cap(t.name)} is at ${cellName(G.place[p])}. Tap a square to move, or tap their token to take them off.` : `Now tap a square for ${t.name}.`);
+  } else say('Pick someone, then tap a square.');
+  renderBoard(); renderTray(); renderTools();
+}
+function cellClick(i, forceMark) {
+  if (G.done) return;
+  const occ = G.place.indexOf(i), o = G.L.obj[i] !== null ? G.th.objects[G.L.obj[i]] : null;
+  if (G.mode === 'mark' || forceMark) {
+    if (occ >= 0) return say('Take the token off before marking this square.', 1);
+    if (o && !o.w) return say(`That square is the ${o.n}: already off limits.`);
+    pushHist();
+    G.marks = G.marks.includes(i) ? G.marks.filter(x => x !== i) : G.marks.concat(i);
+    if (G.marks.includes(i)) G.cand[i] = 0;
+    return after();
+  }
+  if (G.mode === 'pencil') {
+    if (occ >= 0) return say(`${cap(G.toks[occ].name)} is already standing there.`, 1);
+    if (o && !o.w) return say(`Nobody can stand on the ${o.n}.`, 1);
+    if (G.sel < 0) return say('Pick someone first, then tap every square where they might be.', 1);
+    if (G.place[G.sel] >= 0) return say(`${cap(G.toks[G.sel].name)} is already placed. Take them off the map to pencil them in.`, 1);
+    if (G.marks.includes(i)) return say('That square is ruled out with ✕. Remove the ✕ first.', 1);
+    pushHist();
+    G.cand[i] ^= 1 << G.sel;
+    const k = candCount(G.sel);
+    if (k === 1) say(`Only one square left for ${G.toks[G.sel].name}: switch to Place and put them there.`);
+    else say(`${cap(G.toks[G.sel].name)}: ${k ? k + ' possible squares' : 'no pencil marks'}.`);
+    return after();
+  }
+  if (G.sel < 0) {
+    if (occ >= 0) return selectTok(occ);
+    return say('Pick someone from “On the map” first, or switch to Mark ✕ to rule out squares.', 1);
+  }
+  if (occ === G.sel) { pushHist(); G.place[G.sel] = -1; say(`${cap(G.toks[G.sel].name)} is back off the map.`); G.sel = -1; return after(); }
+  if (occ >= 0) return selectTok(occ);
+  if (o && !o.w) return say(`Nobody can stand on the ${o.n}.`, 1);
+  pushHist();
+  const p = G.sel;
+  G.place[p] = i; G.marks = G.marks.filter(x => x !== i); G.fresh = p; tidy(p, i);
+  const next = G.place.findIndex(x => x < 0);
+  G.sel = -1;
+  say(`${cap(G.toks[p].name)} placed at ${cellName(i)}.` + (next >= 0 ? '' : ' Everyone is on the map: check your work or accuse.'));
+  after();
+}
+// once someone is placed, their pencil marks go, and nobody else can share that row or column
+function tidy(p, i) {
+  for (let j = 0; j < G.cand.length; j++) {
+    G.cand[j] &= ~(1 << p);
+    if (rowOf(j) === rowOf(i) || colOf(j) === colOf(i)) G.cand[j] = 0;
+  }
+}
+function fillCand() {
+  const p = G.sel;
+  if (p < 0 || G.place[p] >= 0 || G.done) return;
+  pushHist();
+  let k = 0;
+  for (let i = 0; i < G.cand.length; i++) {
+    const busy = G.place.some((x, q) => x >= 0 && q !== p && (rowOf(x) === rowOf(i) || colOf(x) === colOf(i)));
+    if (G.Lwalk[i] && !G.marks.includes(i) && !busy) { G.cand[i] |= 1 << p; k++; }
+  }
+  say(`${cap(G.toks[p].name)} is pencilled into ${k} squares. Tap squares to erase the ones your clues rule out.`);
+  after();
+}
+function clearCand() {
+  const p = G.sel;
+  if (p < 0 || G.done) return;
+  pushHist();
+  for (let i = 0; i < G.cand.length; i++) G.cand[i] &= ~(1 << p);
+  say(`Erased all pencil marks for ${G.toks[p].name}.`);
+  after();
+}
+function after() { renderBoard(); renderTray(); renderTools(); save(); }
+
+function undo() {
+  if (!G.hist.length || G.done) return;
+  const h = JSON.parse(G.hist.pop()); G.place = h.place; G.marks = h.marks; G.cand = h.cand; G.sel = -1;
+  say('Undone.'); after();
+}
+function hint() {
+  if (G.done) return;
+  const sol = G.p.sol.pos;
+  const wrong = G.place.findIndex((x, p) => x >= 0 && x !== sol[p]);
+  pushHist(); G.hints++;
+  if (wrong >= 0) {
+    G.place[wrong] = -1;
+    say(`Hint: ${G.toks[wrong].name} was in the wrong place, so they are back off the map.`, 1);
+  } else {
+    const open = G.toks.map((t, p) => p).filter(p => G.place[p] < 0);
+    if (!open.length) { G.hints--; G.hist.pop(); return say('Everything on the map is right. Time to accuse!'); }
+    // reveal the most constrained-looking token: fewest clues mention it
+    const p = open[Math.floor(Math.random() * open.length)];
+    G.place[p] = sol[p]; G.fresh = p; G.marks = G.marks.filter(x => x !== sol[p]); tidy(p, sol[p]);
+    say(`Hint: ${G.toks[p].name} was at ${cellName(sol[p])}.`);
+  }
+  G.sel = -1; after();
+}
+function check() {
+  const sol = G.p.sol.pos, placed = G.place.filter(x => x >= 0).length;
+  const wrong = G.place.filter((x, p) => x >= 0 && x !== sol[p]).length;
+  if (!placed) return say('Place a few tokens first.');
+  if (wrong) say(`${NUMW[wrong] === 'one' ? 'One token is' : cap(NUMW[wrong]) + ' tokens are'} out of place.`, 1);
+  else say(placed === G.n ? 'Everything is right. Make your accusation!' : `No mistakes so far: ${placed} of ${G.n} placed.`);
+}
+function restart() {
+  if (G.done) return;
+  pushHist(); G.place = new Array(G.n).fill(-1); G.marks = []; G.cand = new Array(G.n * G.n).fill(0); G.crossed = []; G.sel = -1;
+  say('Fresh start. The clock keeps running.'); renderClues(); after();
+}
+function giveUp() {
+  if (G.done) return;
+  if (!giveArm) { giveArm = true; renderTools(); setTimeout(() => { giveArm = false; G && renderTools(); }, 4000); return; }
+  giveArm = false; finish('lost');
+}
+
+// ---------- modals ----------
+function modal(html) { $('#modal').innerHTML = html; $('#veil').classList.add('on'); const f = $('#modal button'); f && f.focus(); }
+function closeModal() { $('#veil').classList.remove('on'); }
+function accuse() {
+  if (G.done) return;
+  const sus = G.toks.slice(0, G.n - 1);
+  modal(`<h2>Who is the ${G.th.culprit}?</h2>
+    <p>Choose carefully. Wrong accusations cost you a star, and three of them close the case unsolved.${G.wrong ? ` Strikes so far: ${G.wrong} of 3.` : ''}</p>
+    <div class="tray">${sus.map((t, p) => `<button class="who" data-acc="${p}"><span class="disc" style="--c:${t.c}">${t.e}</span><span><span class="nm2">${esc(t.name)}</span><span class="rl2">${esc(t.role)}</span></span></button>`).join('')}</div>
+    <p id="accMsg" style="color:var(--accent);min-height:24px;margin-top:12px"></p>
+    <div class="mrow"><button class="btn" data-close>Keep investigating</button></div>`);
+}
+function doAccuse(p) {
+  if (p === G.p.sol.culprit) { closeModal(); finish('won'); return; }
+  G.wrong++; save();
+  if (G.wrong >= 3) { closeModal(); finish('lost'); return; }
+  $('#accMsg').textContent = `${G.toks[p].name}'s alibi holds. That is strike ${G.wrong} of 3.`;
+  const b = $(`[data-acc="${p}"]`); if (b) { b.disabled = true; b.style.opacity = .4; }
+}
+function finish(how) {
+  G.done = how; G.sel = -1;
+  G.place = G.p.sol.pos.slice();
+  const cul = G.toks[G.p.sol.culprit], room = G.roomNames[G.L.room[G.p.sol.pos[G.n - 1]]];
+  const story = G.th.solved.replace('{c}', cul.name).replace('{room}', inThe(room) + ' ' + room);
+  const stars = Math.max(1, 3 - G.hints - G.wrong);
+  if (how === 'won') {
+    stats.solved[G.th.id] = (stats.solved[G.th.id] || 0) + 1;
+    const pk = G.th.id + ':' + G.th.plotIdx; stats.plots[pk] = (stats.plots[pk] || 0) + 1;
+    const bk = G.th.id + '-' + G.diff;
+    if (!stats.best[bk] || G.elapsed < stats.best[bk]) stats.best[bk] = G.elapsed;
+    const d = daily(); if (G.code === codeOf(d.th, d.diff, d.seed)) stats.daily[d.key] = 1;
+    LS.set('cb.stats', stats);
+  }
+  renderAll(); save();
+  say(how === 'won' ? 'Case closed.' : 'The case went cold. The full answer is on the map.');
+  setTimeout(() => modal(`
+    ${how === 'won' ? `<div class="stars" aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><h2>Case closed</h2>` : `<h2>The case went cold</h2>`}
+    <p><span style="font-size:22px">${cul.e}</span> ${esc(story)}${how === 'won' ? '' : ` The ${G.th.culprit} was ${esc(cul.name)}.`}</p>
+    <div class="stats"><div><b>${fmt(G.elapsed)}</b><span>time</span></div><div><b>${G.hints}</b><span>hints</span></div><div><b>${G.wrong}</b><span>wrong accusations</span></div></div>
+    <p style="font-size:14px">Case code <span style="font-family:'Special Elite',monospace;color:var(--ink)">${G.code}</span>. Share it and a friend gets the same case.</p>
+    <div class="mrow"><button class="btn pri" id="mNext">Another case here</button><button class="btn" id="mLib">All cases</button><button class="btn" data-close>See the map</button></div>`), how === 'won' ? 650 : 300);
+}
+function help() {
+  const t = G ? G.toks[G.n - 1] : THEMES[0].plots[0].target, cul = G ? G.th.culprit : 'culprit';
+  modal(`<h2>How to play</h2>
+    <p>Every case is a floor plan, a list of people, one ${t.victim ? 'victim' : 'missing item'} and a set of clues. Rebuild the scene, then name the ${cul}.</p>
+    <ol class="rules">
+      <li>Put every suspect <b>and</b> ${esc(t.name)} on the map.</li>
+      <li>Each row and each column holds exactly one of them.</li>
+      <li>Striped squares (shelves, statues, consoles…) are blocked. Furniture on plain squares, like chairs, beds and benches, can be used.</li>
+      <li>“Next to” means sharing a side. North is up, west is left. “Somewhere north of” means any row higher up.</li>
+      <li>The ${cul} is the <b>only</b> suspect in the same room as ${esc(t.name)}.</li>
+      <li>Every case has exactly one solution, so no guessing is needed.</li>
+    </ol>
+    <p style="margin-top:14px"><b>Place</b>: tap a person, then a square.<br><b>Pencil ✎</b>: pick a person and tap every square where they <i>might</i> be (or use “Pencil in everywhere”), then erase squares as clues rule them out. When one square is left, the list says so. Placing someone clears their pencil marks and everyone’s marks in that row and column.<br><b>Mark ✕</b> (or right-click, or press and hold a square on a phone): rule a square out for everyone.<br>Keys 1–7 pick people, P picks the pencil, M cycles tools, Ctrl+Z undoes.</p>
+    <div class="mrow"><button class="btn pri" data-close>Got it</button></div>`);
+}
+
+// ---------- library ----------
+function renderLib() {
+  $('#diffSeg').innerHTML = Object.keys(DN).map(d => `<button data-d="${d}" aria-pressed="${d === libDiff}">${DN[d]}</button>`).join('');
+  const d = daily(), done = stats.daily[d.key];
+  $('#daily').innerHTML = `<div><b>Daily case: ${esc(d.th.plots[d.seed % d.th.plots.length].title)}</b><span>${esc(d.label)} · ${DN[d.diff]} · same case for everyone today${done ? ' · solved ✓' : ''}</span></div><button class="btn" id="bDaily">${done ? 'Replay' : 'Play today’s case'}</button>`;
+  $('#cats').innerHTML = [['all', 'All worlds']].concat(Object.entries(CATS)).map(([k, v]) => `<button data-cat="${k}" aria-pressed="${k === libCat}">${v}</button>`).join('');
+  const list = THEMES.filter(th => libCat === 'all' || th.cat === libCat);
+  $('#worlds').innerHTML = list.map(th => {
+    const n = stats.solved[th.id] || 0, best = stats.best[th.id + '-' + libDiff];
+    return `<div class="world" style="--g:${th.ground};--a:${th.accent}">
+      <div class="wh"><span class="ic">${th.icon}</span><span><span class="gn">${esc(th.genre)}</span><b>${esc(th.place)}</b><span class="sv">${n ? n + ' solved' : 'Not played yet'}${best ? ' · best ' + fmt(best) : ''}</span></span></div>
+      ${th.plots.map((pl, k) => { const sv = stats.plots[th.id + ':' + k]; return `<button class="story" data-w="${th.id}" data-k="${k}"><span class="te">${pl.target.e}</span><span><b>${esc(pl.title)}</b><span class="kind">${pl.target.victim ? 'Find the ' + pl.culprit : 'Find the ' + pl.culprit + ' · recover ' + esc(pl.target.name)}</span></span>${sv ? `<span class="ok">✓ ${sv}</span>` : ''}</button>`; }).join('')}
+    </div>`;
+  }).join('');
+}
+function showLib() { renderLib(); $('#lib').classList.add('on'); $('#lib').scrollTop = 0; }
+// a seed's parity picks the storyline, so a case code always reopens the same story
+const newSeed = (plot, of = 2) => { const s = Math.floor(Math.random() * 90000) + 10000; return plot === undefined ? s : s - (s % of) + plot; };
+
+// ---------- events ----------
+let lpTimer = null, lpDone = false, lpX = 0, lpY = 0, lastPtr = 'mouse';
+const canHover = matchMedia('(hover: hover)').matches;
+$('#map').addEventListener('pointerdown', e => {
+  lastPtr = e.pointerType; lpDone = false;
+  const c = e.target.closest('.cell'); if (!c || e.pointerType === 'mouse') return;
+  lpX = e.clientX; lpY = e.clientY;
+  clearTimeout(lpTimer);
+  lpTimer = setTimeout(() => { lpDone = true; cellClick(+c.dataset.i, true); try { navigator.vibrate && navigator.vibrate(15); } catch (x) {} }, 450);
+});
+$('#map').addEventListener('pointermove', e => { if (lpTimer && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) { clearTimeout(lpTimer); lpTimer = null; } });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#map').addEventListener(ev, () => { clearTimeout(lpTimer); lpTimer = null; });
+$('#map').addEventListener('click', e => { if (lpDone) { lpDone = false; return; } const c = e.target.closest('.cell'); if (c) cellClick(+c.dataset.i); });
+$('#map').addEventListener('contextmenu', e => { const c = e.target.closest('.cell'); if (!c) return; e.preventDefault(); if (lastPtr !== 'mouse') return; cellClick(+c.dataset.i, true); });
+$('#map').addEventListener('mouseover', e => {
+  const c = e.target.closest('.cell'); if (!c || !G || !canHover) return;
+  const i = +c.dataset.i;
+  document.querySelectorAll('.cell').forEach(el => { const j = +el.dataset.i; el.classList.toggle('hl', j !== i && (rowOf(j) === rowOf(i) || colOf(j) === colOf(i))); });
+});
+$('#map').addEventListener('mouseleave', () => document.querySelectorAll('.cell.hl').forEach(el => el.classList.remove('hl')));
+$('#dwho').addEventListener('click', e => { const b = e.target.closest('.dk'); if (b) selectTok(+b.dataset.p); });
+$('#dmodes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && G && !G.done) ({ place: $('#mPlace'), pencil: $('#mPen'), mark: $('#mMark') })[b.dataset.mode].click(); });
+$('#dUndo').onclick = undo;
+$('#tray').addEventListener('click', e => { const b = e.target.closest('.who'); if (b) selectTok(+b.dataset.p); });
+$('#clues').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = +b.dataset.k; G.crossed = G.crossed.includes(k) ? G.crossed.filter(x => x !== k) : G.crossed.concat(k);
+  b.parentElement.classList.toggle('done'); save();
+});
+$('#mPlace').onclick = () => { G.mode = 'place'; renderTools(); say('Place mode: pick someone, then tap a square.'); };
+$('#mPen').onclick = () => { G.mode = 'pencil'; renderTools(); say(G.sel >= 0 ? `Pencil: tap every square where ${G.toks[G.sel].name} might be.` : 'Pencil: pick someone, then tap every square where they might be.'); };
+$('#bFill').onclick = fillCand; $('#bClr').onclick = clearCand;
+$('#mMark').onclick = () => { G.mode = 'mark'; G.sel = -1; renderTools(); renderTray(); renderBoard(); say('Mark mode: tap squares to rule them out.'); };
+$('#bUndo').onclick = undo; $('#bHint').onclick = hint; $('#bCheck').onclick = check; $('#bAccuse').onclick = accuse;
+$('#bRestart').onclick = restart; $('#bGive').onclick = giveUp; $('#bHelp').onclick = help;
+$('#bLib').onclick = showLib; $('#bBack').onclick = () => { $('#lib').classList.remove('on'); if (G) applyTheme(G.th); };
+$('#veil').addEventListener('click', e => {
+  if (e.target === $('#veil') || e.target.closest('[data-close]')) return closeModal();
+  const a = e.target.closest('[data-acc]'); if (a && !a.disabled) return doAccuse(+a.dataset.acc);
+  if (e.target.closest('#mNext')) { closeModal(); openCase(G.world, G.diff, newSeed(G.th.plotIdx, G.world.plots.length)); }
+  if (e.target.closest('#mLib')) { closeModal(); showLib(); }
+});
+$('#lib').addEventListener('click', e => {
+  const d = e.target.closest('[data-d]'); if (d) { libDiff = d.dataset.d; LS.set('cb.diff', libDiff); renderLib(); return; }
+  const c = e.target.closest('[data-cat]'); if (c) { libCat = c.dataset.cat; renderLib(); return; }
+  const w = e.target.closest('[data-w]'); if (w) { const wd = THEMES.find(t => t.id === w.dataset.w); return openCase(wd, libDiff, newSeed(+w.dataset.k, wd.plots.length)); }
+  if (e.target.closest('#bDaily')) { const x = daily(); return openCase(x.th, x.diff, x.seed, LS.get('cb.cur', null)); }
+  if (e.target.closest('#bRandom')) { const pool = THEMES.filter(x => libCat === 'all' || x.cat === libCat); return openCase(pool[Math.floor(Math.random() * pool.length)], libDiff, newSeed()); }
+  if (e.target.closest('#bCode')) {
+    const x = parseCode($('#codeIn').value);
+    if (!x) { $('#codeMsg').textContent = 'That code doesn’t look right. It should look like MAN-M-12345.'; return; }
+    $('#codeMsg').textContent = ''; openCase(x.th, x.diff, x.seed, LS.get('cb.cur', null));
+  }
+});
+$('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bCode').click(); });
+document.addEventListener('keydown', e => {
+  if (!G || e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') { if ($('#veil').classList.contains('on')) return closeModal(); G.sel = -1; renderBoard(); renderTray(); return; }
+  if ($('#veil').classList.contains('on') || $('#lib').classList.contains('on')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if (e.key.toLowerCase() === 'm') return ({ place: $('#mPen'), pencil: $('#mMark'), mark: $('#mPlace') })[G.mode].click();
+  if (e.key.toLowerCase() === 'p') return $('#mPen').click();
+  const k = +e.key; if (k >= 1 && k <= G.n) selectTok(k - 1);
+});
+setInterval(() => {
+  if (!G || G.done || document.visibilityState !== 'visible' || $('#lib').classList.contains('on')) return;
+  G.elapsed++; const c = $('#clock'); if (c) c.textContent = '⏱ ' + fmt(G.elapsed);
+  if (G.elapsed % 5 === 0) save();
+}, 1000);
+
+function start(data) {
+  const saved = (data && data.code) ? data : LS.get('cb.cur', null), x = saved && parseCode(saved.code);
+  if (x) openCase(x.th, x.diff, x.seed, saved);
+  else { const d = daily(); openCase(d.th, d.diff, d.seed); }
+  if (!LS.get('cb.seenHelp', false)) { LS.set('cb.seenHelp', true); setTimeout(help, 400); }
+}
+window.claude?.hot?.snapshot?.(() => snap() || {});
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
